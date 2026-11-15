@@ -22,6 +22,7 @@ from .directives import (
     align_spec as align_spec,
     figure_wrapper as figure_wrapper,
     mermaid as mermaid,
+    resolve_class_links,
 )
 from .exceptions import MermaidError as MermaidError
 from .html import DiagramCollector, RuntimeAssets
@@ -62,6 +63,7 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     app.connect("html-page-context", runtime.add_assets)
     app.connect("html-collect-pages", runtime.collect_pages)
     app.connect("build-finished", runtime.finish)
+    app.connect("doctree-resolved", resolve_class_links)
 
     # Bump when DiagramCollector's data changes, so Sphinx rereads environments pickled without it.
     return {"version": __version__, "env_version": 1, "parallel_read_safe": True, "parallel_write_safe": True}

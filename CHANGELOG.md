@@ -2,9 +2,14 @@
 
 ## Unreleased
 
+New:
+
+- Add an `autoclasstree` `:links:` option that links each class to its Python domain or intersphinx entry (#217)
+
 Fixed:
 
 - Copy the bundled runtime assets and `config.json` only when a document contains a diagram, so projects that load the extension without using it don't ship the 8.6 MB of assets. The first build after upgrading rereads every document
+- Show `autoclasstree` classes that have no base classes when they are named directly or belong to a `:strict:` module (#118, #217)
 
 ## 3.0.0a1 (November 14, 2026)
 
