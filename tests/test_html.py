@@ -5,10 +5,15 @@ import pickle
 import re
 import shutil
 import sys
+import zlib
+from io import StringIO
 from pathlib import Path
 
 import pytest
+from sphinx.application import Sphinx
+from sphinx.util.docutils import docutils_namespace
 
+from sphinxcontrib.mermaid import mermaid
 from sphinxcontrib.mermaid.config import ASSETS
 
 
@@ -234,11 +239,174 @@ def test_project_without_diagram_has_no_runtime_assets(app, build_all):
 def test_rebuild_without_diagrams_drops_runtime_assets(app, build_all, make_app):
     for source in Path(app.srcdir).rglob("*.rst"):
         source.write_text("Title\n-----\n\nNo diagram.\n")
+    assets = app.outdir / "_static/sphinxcontrib-mermaid"
+    shutil.rmtree(assets)
 
     rebuilt = make_app("html", srcdir=app.srcdir)
     rebuilt.build()
 
-    assert str(ASSETS.parent) not in rebuilt.config.html_static_path
+    assert not assets.exists()
+
+
+@pytest.mark.sphinx("html", testroot="basic", srcdir="reuse-app-without-diagrams")
+def test_reused_app_registers_runtime_only_while_diagrams_exist(app):
+    registrations = []
+
+    def count_registrations(app, env):
+        registrations.append(app.config.html_static_path.count(str(ASSETS.parent)))
+
+    app.connect("env-updated", count_registrations, priority=900)
+    app.build(force_all=True)
+    app.build(force_all=True)
+
+    for source in Path(app.srcdir).rglob("*.rst"):
+        source.write_text("Title\n-----\n\nNo diagram.\n")
+    assets = app.outdir / "_static/sphinxcontrib-mermaid"
+    shutil.rmtree(assets)
+    app.build(force_all=True)
+
+    assert registrations == [1, 1, 0]
+    assert not assets.exists()
+    assert "sphinxcontrib-mermaid.js" not in (app.outdir / "index.html").read_text()
+
+
+@pytest.mark.parametrize("parallel", [1, 4])
+def test_diagram_added_during_resolution_gets_runtime(rootdir, tmp_path, make_app, parallel):
+    srcdir = tmp_path / "src"
+    shutil.copytree(rootdir / "test-parallel", srcdir)
+    (srcdir / "doc6.rst").write_text("Doc 6\n-----\n\nA generated diagram follows.\n")
+    app = make_app("html", srcdir=srcdir, parallel=parallel)
+
+    def add_diagram(app, doctree, docname):
+        if docname in {"doc2", "doc6"}:
+            doctree += mermaid("", code="flowchart LR\n   a --> b")
+
+    app.connect("doctree-resolved", add_diagram, priority=1001)
+    app.build(force_all=True)
+
+    assets = app.outdir / "_static/sphinxcontrib-mermaid"
+    for page in ("doc2.html", "doc6.html"):
+        html = (app.outdir / page).read_text()
+        for extension in ("js", "css"):
+            filename = f"sphinxcontrib-mermaid.{extension}"
+            checksum = zlib.crc32((assets / filename).read_bytes().replace(b"\r", b""))
+            assert f"_static/sphinxcontrib-mermaid/{filename}?v={checksum:08x}" in html
+    assert _config(app)["mermaid"] == "mermaid/mermaid.esm.min.mjs"
+
+
+@pytest.mark.parametrize("reuse_app", [False, True])
+def test_incremental_build_restores_generated_diagram_assets(rootdir, tmp_path, make_app, reuse_app):
+    srcdir = tmp_path / "src"
+    shutil.copytree(rootdir / "test-nodiagram", srcdir)
+    app = make_app("html", srcdir=srcdir)
+
+    def add_diagram(app, doctree, docname):
+        doctree += mermaid("", code="flowchart LR\n   a --> b")
+
+    app.connect("doctree-resolved", add_diagram)
+    app.build()
+    assets = app.outdir / "_static/sphinxcontrib-mermaid"
+    shutil.rmtree(assets)
+
+    if not reuse_app:
+        app = make_app("html", srcdir=srcdir)
+        app.connect("doctree-resolved", add_diagram)
+    app.build()
+
+    assert (assets / "sphinxcontrib-mermaid.js").is_file()
+    assert (assets / "config.json").is_file()
+
+
+@pytest.mark.parametrize("visible_only", [False, True])
+def test_relocated_output_restores_generated_diagram_assets(rootdir, tmp_path, visible_only):
+    srcdir = tmp_path / "src"
+    shutil.copytree(rootdir / "test-nodiagram", srcdir)
+    doctrees = tmp_path / "doctrees"
+    original = tmp_path / "original"
+    relocated = tmp_path / "relocated"
+    resolved = []
+
+    def add_diagram(app, doctree, docname):
+        resolved.append(docname)
+        doctree += mermaid("", code="flowchart LR\n   a --> b")
+
+    with docutils_namespace():
+        app = Sphinx(srcdir, srcdir, original, doctrees, "html", status=StringIO(), warning=StringIO())
+        app.connect("doctree-resolved", add_diagram)
+        app.build()
+        assert resolved == ["index"]
+
+        shutil.copytree(original, relocated, ignore=shutil.ignore_patterns(".*") if visible_only else None)
+        assets = relocated / "_static/sphinxcontrib-mermaid"
+        shutil.rmtree(assets)
+        resolved.clear()
+
+        rebuilt = Sphinx(srcdir, srcdir, relocated, doctrees, "html", status=StringIO(), warning=StringIO())
+        rebuilt.connect("doctree-resolved", add_diagram)
+        rebuilt.build()
+
+    assert not resolved
+    assert (assets / "sphinxcontrib-mermaid.js").is_file()
+    assert (assets / "config.json").is_file()
+
+
+def test_generated_diagram_preserves_extra_asset_override(rootdir, tmp_path, make_app):
+    srcdir = tmp_path / "src"
+    shutil.copytree(rootdir / "test-nodiagram", srcdir)
+    extra_assets = srcdir / "_extra/_static/sphinxcontrib-mermaid"
+    extra_assets.mkdir(parents=True)
+    (extra_assets / "sphinxcontrib-mermaid.js").write_text("// custom Mermaid runtime\n")
+    (srcdir / "_extra/index.html").write_text("<html>Placeholder</html>")
+    extra_metadata = Path("_sphinxcontrib-mermaid/html")
+    (srcdir / "_extra" / extra_metadata).mkdir(parents=True)
+    preserved_files = {"user-data.page": b"user data", "0" * 64 + ".page": b"\xff", "1" * 64 + ".page": b"unrelated"}
+    for name, content in preserved_files.items():
+        (srcdir / "_extra" / extra_metadata / name).write_bytes(content)
+    app = make_app("html", srcdir=srcdir, confoverrides={"html_extra_path": ["_extra"], "exclude_patterns": ["_build", "_extra"]})
+
+    def add_diagram(app, doctree, docname):
+        doctree += mermaid("", code="flowchart LR\n   a --> b")
+
+    app.connect("doctree-resolved", add_diagram)
+    app.build()
+
+    assets = app.outdir / "_static/sphinxcontrib-mermaid"
+    assert (assets / "sphinxcontrib-mermaid.js").read_text() == "// custom Mermaid runtime\n"
+    assert (assets / "sphinxcontrib-mermaid.css").is_file()
+    assert (assets / "config.json").is_file()
+    assert 'class="mermaid-diagram"' in (app.outdir / "index.html").read_text()
+    for name, content in preserved_files.items():
+        assert (app.outdir / extra_metadata / name).read_bytes() == content
+
+
+@pytest.mark.sphinx("singlehtml", testroot="nodiagram", srcdir="singlehtml-generated-diagram")
+def test_reused_singlehtml_app_drops_generated_diagram_assets(app):
+    def add_diagram(app, doctree, docname):
+        doctree += mermaid("", code="flowchart LR\n   a --> b")
+
+    listener = app.connect("doctree-resolved", add_diagram)
+    app.build(force_all=True)
+    page = app.outdir / "index.html"
+    assets = app.outdir / "_static/sphinxcontrib-mermaid"
+    assert "sphinxcontrib-mermaid.js" in page.read_text()
+    assert (assets / "config.json").is_file()
+
+    app.disconnect(listener)
+    shutil.rmtree(assets)
+    app.build(force_all=True)
+
+    text = page.read_text()
+    assert "sphinxcontrib-mermaid.js" not in text
+    assert "sphinxcontrib-mermaid.css" not in text
+    assert not assets.exists()
+
+
+@pytest.mark.sphinx("singlehtml", testroot="basic", srcdir="singlehtml-with-diagrams")
+def test_singlehtml_copies_runtime_config(app):
+    app.build(force_all=True)
+
+    assert "sphinxcontrib-mermaid.js" in (app.outdir / "index.html").read_text()
+    assert _config(app)["mermaid"] == "mermaid/mermaid.esm.min.mjs"
 
 
 @pytest.mark.sphinx("html", testroot="parallel", parallel=2)

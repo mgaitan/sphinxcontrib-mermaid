@@ -24,7 +24,7 @@ from .directives import (
     mermaid as mermaid,
 )
 from .exceptions import MermaidError as MermaidError
-from .html import DiagramCollector, add_assets, add_static_path, write_site_config
+from .html import DiagramCollector, RuntimeAssets
 from .render import (
     html_visit_mermaid as html_visit_mermaid,
     latex_visit_mermaid as latex_visit_mermaid,
@@ -57,9 +57,11 @@ def setup(app: Sphinx) -> ExtensionMetadata:
 
     register(app)
     app.add_env_collector(DiagramCollector)
-    app.connect("env-updated", add_static_path)
-    app.connect("html-page-context", add_assets)
-    app.connect("html-collect-pages", write_site_config)
+    runtime = RuntimeAssets()
+    app.connect("env-updated", runtime.prepare)
+    app.connect("html-page-context", runtime.add_assets)
+    app.connect("html-collect-pages", runtime.collect_pages)
+    app.connect("build-finished", runtime.finish)
 
     # Bump when DiagramCollector's data changes, so Sphinx rereads environments pickled without it.
     return {"version": __version__, "env_version": 1, "parallel_read_safe": True, "parallel_write_safe": True}
