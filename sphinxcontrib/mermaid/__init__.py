@@ -41,7 +41,7 @@ from .render import (
 if TYPE_CHECKING:
     from sphinx.util.typing import ExtensionMetadata
 
-__version__ = "3.0.0a1"
+__version__ = "3.0.0a2"
 
 
 def setup(app: Sphinx) -> ExtensionMetadata:

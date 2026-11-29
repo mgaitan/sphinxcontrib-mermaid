@@ -1,25 +1,15 @@
 # Changelog
 
-## Unreleased
-
-New:
+## 3.0.0a2 (November 29, 2026)
 
 - Add an `autoclasstree` `:links:` option that links each class to its Python domain or intersphinx entry (#217)
-
-Fixed:
-
 - Copy the bundled runtime assets and `config.json` only when a document contains a diagram, so projects that load the extension without using it don't ship the 8.6 MB of assets. The first build after upgrading rereads every document
 - Show `autoclasstree` classes that have no base classes when they are named directly or belong to a `:strict:` module (#118, #217)
 
 ## 3.0.0a1 (November 14, 2026)
 
-New:
-
 - Add PEP 561 typing metadata and annotations for public extension APIs, including the Mermaid node, directives, visitors, and setup function (#266, #267)
 - Color diagrams from the Furo, pydata-sphinx-theme, sphinx-fuma, and sphinxawesome-theme palettes when using the default Mermaid themes (#280)
-
-Fixed:
-
 - Skip LaTeX PDF cropping when Mermaid rendering produces no output (#267)
 - Make pie, mindmap, timeline, treemap, radar, kanban, sankey, and ZenUML diagrams readable in dark mode (#280)
 
