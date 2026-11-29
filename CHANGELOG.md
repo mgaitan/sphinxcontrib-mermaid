@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Turn off Mermaid's own render on page load as soon as Mermaid is imported. Firefox could fire `load` while the plugins were still importing, so diagrams sometimes showed a `No diagram type detected` error and Mermaid's default theme (#282)
+
 ## 3.0.0a2 (November 29, 2026)
 
 - Add an `autoclasstree` `:links:` option that links each class to its Python domain or intersphinx entry (#217)

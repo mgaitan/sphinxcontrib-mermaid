@@ -93,6 +93,9 @@ function register(mermaid: Mermaid, value: unknown): void {
 async function boot(): Promise<void> {
   const site = await loadSiteConfig();
   const mermaid = await load<Mermaid>(site.mermaid);
+  // Mermaid renders every .mermaid element on window load unless told not to,
+  // and load can fire while the plugins below are still importing.
+  mermaid.startOnLoad = false;
   window.mermaid = mermaid;
   window.sphinxcontribMermaid = {
     render: async (root?: ParentNode) => {
