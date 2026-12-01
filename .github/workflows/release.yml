@@ -16,7 +16,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Node.js
-        uses: actions-ext/node/setup@03c9f6b2d9c9fa2c26cfa22d0fa379a69329b319
+        uses: actions-ext/node/setup@8bcebee998923fcc26f5854b4fd05ea378b58262
         with:
           version: 22.x
       - name: install javascript dependencies
