@@ -34,12 +34,12 @@ jobs:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions-ext/python/setup@c7ef9cbf13bc854a8d1422e9f8c6ee7a7ce1b911
+        uses: actions-ext/python/setup@d8fa97566b70553350d6745e8b0a62db2e3c9cae
         with:
           version: "3.10"
 
       - name: Setup Node.js
-        uses: actions-ext/node/setup@03c9f6b2d9c9fa2c26cfa22d0fa379a69329b319
+        uses: actions-ext/node/setup@8bcebee998923fcc26f5854b4fd05ea378b58262
         with:
           version: 22.x
 
@@ -69,7 +69,7 @@ jobs:
         if: always()
 
       - name: Publish test results
-        uses: EnricoMi/publish-unit-test-result-action@7622c5bf3d112a72ab4fa3951c2aa5723d8ab92d  # v2.25.0
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f  # v2.26.0
         with:
           files: '**/junit.xml'
 
@@ -82,12 +82,12 @@ jobs:
         run: make dist
 
       - name: Test wheel
-        uses: actions-ext/python/test-wheel@c7ef9cbf13bc854a8d1422e9f8c6ee7a7ce1b911
+        uses: actions-ext/python/test-wheel@d8fa97566b70553350d6745e8b0a62db2e3c9cae
         with:
           module: sphinxcontrib.mermaid
 
       - name: Test source distribution
-        uses: actions-ext/python/test-sdist@c7ef9cbf13bc854a8d1422e9f8c6ee7a7ce1b911
+        uses: actions-ext/python/test-sdist@d8fa97566b70553350d6745e8b0a62db2e3c9cae
         with:
           module: sphinxcontrib.mermaid
 
@@ -112,12 +112,12 @@ jobs:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions-ext/python/setup@c7ef9cbf13bc854a8d1422e9f8c6ee7a7ce1b911
+        uses: actions-ext/python/setup@d8fa97566b70553350d6745e8b0a62db2e3c9cae
         with:
           version: ${{ matrix.python-version }}
 
       - name: Setup Node.js
-        uses: actions-ext/node/setup@03c9f6b2d9c9fa2c26cfa22d0fa379a69329b319
+        uses: actions-ext/node/setup@8bcebee998923fcc26f5854b4fd05ea378b58262
         with:
           version: 22.x
 
