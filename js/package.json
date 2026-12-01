@@ -16,13 +16,13 @@
   "dependencies": {
     "@mermaid-js/layout-tidy-tree": "1.0.1",
     "@mermaid-js/mermaid-zenuml": "1.0.1",
-    "mermaid": "12.2.0"
+    "mermaid": "12.3.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "^1.65.1",
     "esbuild": "^0.28.2",
-    "oxfmt": "^0.74.0",
-    "oxlint": "^1.85.0",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
     "typescript": "^7.0.2"
   }
 }
