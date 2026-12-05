@@ -50,3 +50,24 @@ def test_links_resolve_documented_classes(app):
 @pytest.mark.sphinx("html", testroot="autoclasstree", freshenv=True)
 def test_links_are_opt_in(app):
     assert "link " not in _codes(app)["unlinked"]
+
+
+@pytest.mark.sphinx(
+    "html",
+    testroot="autoclasstree",
+    srcdir="mocked-imports",
+    freshenv=True,
+    confoverrides={"autodoc_mock_imports": ["missing_shapes_dependency"]},
+)
+def test_autoclasstree_honors_autodoc_mock_imports(app):
+    (app.srcdir / "optional_shapes.py").write_text(
+        "from missing_shapes_dependency import Shape\n\nclass Polygon(Shape): pass\n\nclass Triangle(Polygon): pass\n"
+    )
+    (app.srcdir / "index.rst").write_text(
+        "Shapes\n======\n\n.. autoclasstree:: optional_shapes\n   :strict:\n   :name: mocked\n"
+        "\n.. autoclasstree:: optional_shapes.Triangle\n   :full:\n   :name: full\n"
+    )
+    codes = _codes(app)
+    expected = "classDiagram\n  Polygon <|-- Triangle\n  Shape <|-- Polygon"
+    assert codes["mocked"] == expected
+    assert codes["full"] == expected

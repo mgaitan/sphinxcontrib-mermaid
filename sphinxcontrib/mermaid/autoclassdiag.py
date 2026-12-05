@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from sphinx.errors import ExtensionError
+from sphinx.ext.autodoc.mock import ismock
 from sphinx.util import import_object
 
 from .exceptions import MermaidError
@@ -45,6 +46,7 @@ def class_graph(
     inheritances: set[tuple[str, str]] = set()
 
     def get_tree(cls: type[Any]) -> None:
+        original_bases = vars(cls).get("__orig_bases__", ())
         for base in cls.__bases__:
             if base.__name__ == "object":
                 continue
@@ -53,7 +55,8 @@ def class_graph(
             classes.setdefault(base.__name__, base)
             classes.setdefault(cls.__name__, cls)
             inheritances.add((base.__name__, cls.__name__))
-            if full:
+            # Python replaces a Sphinx mock instance in the bases with its generated class.
+            if full and not any(type(original) is base and ismock(original) for original in original_bases):
                 get_tree(base)
 
     for cls_or_module in cls_or_modules:
