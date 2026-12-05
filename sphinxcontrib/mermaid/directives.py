@@ -13,6 +13,7 @@ from docutils.parsers.rst import Directive, directives
 from docutils.statemachine import StringList
 from sphinx import addnodes
 from sphinx.errors import NoUri
+from sphinx.ext.autodoc.mock import mock
 from sphinx.util import logging
 from sphinx.util.i18n import search_image_for_language
 from sphinx.util.nodes import set_source_info
@@ -261,12 +262,14 @@ class MermaidClassDiagram(Mermaid):
     )
 
     def get_mm_code(self) -> str:
-        classes, inheritances = class_graph(
-            *self.arguments,
-            full="full" in self.options,
-            strict="strict" in self.options,
-            namespace=self.options.get("namespace"),
-        )
+        config = self.state.document.settings.env.config
+        with mock(getattr(config, "autodoc_mock_imports", [])):
+            classes, inheritances = class_graph(
+                *self.arguments,
+                full="full" in self.options,
+                strict="strict" in self.options,
+                namespace=self.options.get("namespace"),
+            )
         self.class_links = [(name, f"{cls.__module__}.{cls.__qualname__}") for name, cls in sorted(classes.items())]
         return format_class_diagram(classes, inheritances)
 
