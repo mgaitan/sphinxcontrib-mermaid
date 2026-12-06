@@ -1,5 +1,7 @@
+import ast
 import inspect
 import sys
+import textwrap
 from collections.abc import Iterator
 from typing import Any
 
@@ -34,6 +36,50 @@ def get_classes(*cls_or_modules: str, strict: bool = False) -> Iterator[type[Any
             raise MermaidError(f"{cls_or_module} is not a class nor a module")
 
 
+def _subscript_counts(cls: type[Any]) -> list[int] | None:
+    """How many subscripts wrap each base expression in ``cls``'s source, or None without the source."""
+    try:
+        node = ast.parse(textwrap.dedent(inspect.getsource(cls))).body[0]
+    except (OSError, TypeError, SyntaxError):
+        return None
+    if not isinstance(node, ast.ClassDef) or any(isinstance(base, ast.Starred) for base in node.bases):
+        return None
+    counts = []
+    for base in node.bases:
+        count = 0
+        while isinstance(base, ast.Subscript):
+            count += 1
+            base = base.value
+        counts.append(count)
+    return counts
+
+
+def _mocked_bases(cls: type[Any]) -> dict[type[Any], int | None]:
+    """Map the Sphinx mock classes among ``cls``'s bases to their subscript counts.
+
+    Python replaces a mock instance in the bases with its generated class.
+    """
+    originals = vars(cls).get("__orig_bases__", ())
+    if not any(ismock(original) for original in originals):
+        return {}
+    counts = _subscript_counts(cls)
+    if counts is not None and len(counts) != len(originals):
+        counts = None
+    return {type(original): None if counts is None else counts[i] for i, original in enumerate(originals) if ismock(original)}
+
+
+def _unsubscript(base: type[Any], subscripts: int | None) -> type[Any]:
+    """A subscripted mock, ``Base[Arg]``, is a subclass of ``Base`` named after ``Arg``: return ``Base``."""
+    if subscripts is None:
+        # Without the source, only a key that is not an identifier shows the subscript.
+        while not base.__name__.isidentifier():
+            base = base.__bases__[0]
+        return base
+    for _ in range(subscripts):
+        base = base.__bases__[0]
+    return base
+
+
 def class_graph(
     *cls_or_modules: str, full: bool = False, strict: bool = False, namespace: str | None = None
 ) -> tuple[dict[str, type[Any]], set[tuple[str, str]]]:
@@ -46,15 +92,13 @@ def class_graph(
     inheritances: set[tuple[str, str]] = set()
 
     def get_tree(cls: type[Any]) -> None:
-        # Python replaces a Sphinx mock instance in the bases with its generated class.
-        mocked = {type(original) for original in vars(cls).get("__orig_bases__", ()) if ismock(original)}
+        mocked = _mocked_bases(cls)
         for base in cls.__bases__:
             if base.__name__ == "object":
                 continue
             is_mock = base in mocked
-            # A subscripted mock, ``Base[Arg]``, is a subclass of ``Base`` named after ``Arg``.
-            while is_mock and not base.__name__.isidentifier():
-                base = base.__bases__[0]
+            if is_mock:
+                base = _unsubscript(base, mocked[base])
             if namespace and not base.__module__.startswith(namespace):
                 continue
             classes.setdefault(base.__name__, base)

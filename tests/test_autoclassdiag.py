@@ -1,4 +1,8 @@
+import sys
+import types
+
 import pytest
+from sphinx.ext.autodoc.mock import mock
 
 from sphinxcontrib.mermaid import mermaid
 from sphinxcontrib.mermaid.autoclassdiag import class_diagram
@@ -82,7 +86,19 @@ def test_autoclasstree_honors_autodoc_mock_imports(app):
 )
 def test_autoclasstree_draws_subscripted_mocked_base_as_its_generic(app):
     (app.srcdir / "optional_datasets.py").write_text(
-        "from missing_tensor_dependency import Dataset, Tensor\n\nclass Images(Dataset[Tensor]): pass\n\nclass Labels(Dataset[Images]): pass\n"
+        "from missing_tensor_dependency import Dataset, Tensor, nn\n\n"
+        "class Images(Dataset[Tensor]): pass\n\nclass Labels(Dataset[Images]): pass\n\n"
+        'class Captions(Dataset["Images"]): pass\n\nclass Encoder(nn.Module): pass\n'
     )
     (app.srcdir / "index.rst").write_text("Data\n====\n\n.. autoclasstree:: optional_datasets\n   :strict:\n   :full:\n   :name: datasets\n")
-    assert _codes(app)["datasets"] == "classDiagram\n  Dataset <|-- Images\n  Dataset <|-- Labels"
+    assert _codes(app)["datasets"] == "classDiagram\n  Dataset <|-- Captions\n  Dataset <|-- Images\n  Dataset <|-- Labels\n  Module <|-- Encoder"
+
+
+def test_subscripted_mocked_base_without_source(monkeypatch):
+    module = types.ModuleType("generated_datasets")
+    with mock(["missing_generated_dependency"]):
+        from missing_generated_dependency import Dataset
+
+        module.Images = types.new_class("Images", (Dataset[int],), exec_body=lambda ns: ns.update(__module__=module.__name__))
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    assert class_diagram("generated_datasets.Images") == "classDiagram\n  Dataset <|-- Images"
