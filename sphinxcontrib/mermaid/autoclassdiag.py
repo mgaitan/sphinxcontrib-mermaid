@@ -46,17 +46,21 @@ def class_graph(
     inheritances: set[tuple[str, str]] = set()
 
     def get_tree(cls: type[Any]) -> None:
-        original_bases = vars(cls).get("__orig_bases__", ())
+        # Python replaces a Sphinx mock instance in the bases with its generated class.
+        mocked = {type(original) for original in vars(cls).get("__orig_bases__", ()) if ismock(original)}
         for base in cls.__bases__:
             if base.__name__ == "object":
                 continue
+            is_mock = base in mocked
+            # A subscripted mock, ``Base[Arg]``, is a subclass of ``Base`` named after ``Arg``.
+            while is_mock and not base.__name__.isidentifier():
+                base = base.__bases__[0]
             if namespace and not base.__module__.startswith(namespace):
                 continue
             classes.setdefault(base.__name__, base)
             classes.setdefault(cls.__name__, cls)
             inheritances.add((base.__name__, cls.__name__))
-            # Python replaces a Sphinx mock instance in the bases with its generated class.
-            if full and not any(type(original) is base and ismock(original) for original in original_bases):
+            if full and not is_mock:
                 get_tree(base)
 
     for cls_or_module in cls_or_modules:

@@ -71,3 +71,18 @@ def test_autoclasstree_honors_autodoc_mock_imports(app):
     expected = "classDiagram\n  Polygon <|-- Triangle\n  Shape <|-- Polygon"
     assert codes["mocked"] == expected
     assert codes["full"] == expected
+
+
+@pytest.mark.sphinx(
+    "html",
+    testroot="autoclasstree",
+    srcdir="mocked-generic-bases",
+    freshenv=True,
+    confoverrides={"autodoc_mock_imports": ["missing_tensor_dependency"]},
+)
+def test_autoclasstree_draws_subscripted_mocked_base_as_its_generic(app):
+    (app.srcdir / "optional_datasets.py").write_text(
+        "from missing_tensor_dependency import Dataset, Tensor\n\nclass Images(Dataset[Tensor]): pass\n\nclass Labels(Dataset[Images]): pass\n"
+    )
+    (app.srcdir / "index.rst").write_text("Data\n====\n\n.. autoclasstree:: optional_datasets\n   :strict:\n   :full:\n   :name: datasets\n")
+    assert _codes(app)["datasets"] == "classDiagram\n  Dataset <|-- Images\n  Dataset <|-- Labels"
