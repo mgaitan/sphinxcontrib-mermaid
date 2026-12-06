@@ -4,7 +4,7 @@ import types
 import pytest
 from sphinx.ext.autodoc.mock import mock
 
-from sphinxcontrib.mermaid import mermaid
+from sphinxcontrib.mermaid import autoclassdiag, mermaid
 from sphinxcontrib.mermaid.autoclassdiag import class_diagram
 
 
@@ -86,12 +86,17 @@ def test_autoclasstree_honors_autodoc_mock_imports(app):
 )
 def test_autoclasstree_draws_subscripted_mocked_base_as_its_generic(app):
     (app.srcdir / "optional_datasets.py").write_text(
-        "from missing_tensor_dependency import Dataset, Tensor, nn\n\n"
+        "from missing_tensor_dependency import Dataset, Tensor, decorate, nn\n\n"
         "class Images(Dataset[Tensor]): pass\n\nclass Labels(Dataset[Images]): pass\n\n"
-        'class Captions(Dataset["Images"]): pass\n\nclass Encoder(nn.Module): pass\n'
+        'class Captions(Dataset["Images"]): pass\n\nclass Encoder(nn.Module): pass\n\n'
+        "TensorDataset = Dataset[Tensor]\n\nclass Frames(TensorDataset): pass\n\nclass Clips(TensorDataset[int]): pass\n\n"
+        "@decorate\nclass Audio(Dataset): pass\n"
     )
     (app.srcdir / "index.rst").write_text("Data\n====\n\n.. autoclasstree:: optional_datasets\n   :strict:\n   :full:\n   :name: datasets\n")
-    assert _codes(app)["datasets"] == "classDiagram\n  Dataset <|-- Captions\n  Dataset <|-- Images\n  Dataset <|-- Labels\n  Module <|-- Encoder"
+    assert _codes(app)["datasets"] == (
+        "classDiagram\n  Dataset <|-- Audio\n  Dataset <|-- Captions\n  Dataset <|-- Clips\n  Dataset <|-- Frames\n"
+        "  Dataset <|-- Images\n  Dataset <|-- Labels\n  Module <|-- Encoder"
+    )
 
 
 def test_subscripted_mocked_base_without_source(monkeypatch):
@@ -102,3 +107,15 @@ def test_subscripted_mocked_base_without_source(monkeypatch):
         module.Images = types.new_class("Images", (Dataset[int],), exec_body=lambda ns: ns.update(__module__=module.__name__))
     monkeypatch.setitem(sys.modules, module.__name__, module)
     assert class_diagram("generated_datasets.Images") == "classDiagram\n  Dataset <|-- Images"
+
+
+def test_subscript_count_from_other_source_stops_at_mock_root(monkeypatch):
+    # Before Python 3.13, getsource returns the first class with the same name.
+    module = types.ModuleType("redefined_datasets")
+    with mock(["missing_redefined_dependency"]):
+        from missing_redefined_dependency import Dataset
+
+        module.Images = types.new_class("Images", (Dataset,), exec_body=lambda ns: ns.update(__module__=module.__name__))
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setattr(autoclassdiag, "_subscript_counts", lambda cls: [3])
+    assert class_diagram("redefined_datasets.Images") == "classDiagram\n  Dataset <|-- Images"

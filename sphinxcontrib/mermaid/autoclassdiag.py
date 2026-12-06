@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from sphinx.errors import ExtensionError
-from sphinx.ext.autodoc.mock import ismock
+from sphinx.ext.autodoc.mock import ismock, undecorate
 from sphinx.util import import_object
 
 from .exceptions import MermaidError
@@ -24,12 +24,14 @@ def get_classes(*cls_or_modules: str, strict: bool = False) -> Iterator[type[Any
             obj = import_object(cls_or_module)
         except ExtensionError as e:
             raise MermaidError(str(e))
+        # A class wrapped by a mocked decorator is a mock that holds the class.
+        obj = undecorate(obj)
 
         if inspect.isclass(obj):
             yield obj
 
         elif inspect.ismodule(obj):
-            for obj_ in obj.__dict__.values():
+            for obj_ in map(undecorate, obj.__dict__.values()):
                 if inspect.isclass(obj_) and (not strict or obj_.__module__.startswith(obj.__name__)):
                     yield obj_
         else:
@@ -37,7 +39,7 @@ def get_classes(*cls_or_modules: str, strict: bool = False) -> Iterator[type[Any
 
 
 def _subscript_counts(cls: type[Any]) -> list[int] | None:
-    """How many subscripts wrap each base expression in ``cls``'s source, or None without the source."""
+    """How many subscripts wrap each base expression in ``cls``'s source, or None if it can't be read."""
     try:
         node = ast.parse(textwrap.dedent(inspect.getsource(cls))).body[0]
     except (OSError, TypeError, SyntaxError):
@@ -54,7 +56,7 @@ def _subscript_counts(cls: type[Any]) -> list[int] | None:
     return counts
 
 
-def _mocked_bases(cls: type[Any]) -> dict[type[Any], int | None]:
+def _mocked_bases(cls: type[Any]) -> dict[type[Any], int]:
     """Map the Sphinx mock classes among ``cls``'s bases to their subscript counts.
 
     Python replaces a mock instance in the bases with its generated class.
@@ -63,20 +65,20 @@ def _mocked_bases(cls: type[Any]) -> dict[type[Any], int | None]:
     if not any(ismock(original) for original in originals):
         return {}
     counts = _subscript_counts(cls)
-    if counts is not None and len(counts) != len(originals):
-        counts = None
-    return {type(original): None if counts is None else counts[i] for i, original in enumerate(originals) if ismock(original)}
+    if counts is None or len(counts) != len(originals):
+        counts = [0] * len(originals)
+    return {type(original): count for original, count in zip(originals, counts) if ismock(original)}
 
 
-def _unsubscript(base: type[Any], subscripts: int | None) -> type[Any]:
-    """A subscripted mock, ``Base[Arg]``, is a subclass of ``Base`` named after ``Arg``: return ``Base``."""
-    if subscripts is None:
-        # Without the source, only a key that is not an identifier shows the subscript.
-        while not base.__name__.isidentifier():
-            base = base.__bases__[0]
-        return base
-    for _ in range(subscripts):
+def _unsubscript(base: type[Any], subscripts: int) -> type[Any]:
+    """A subscripted mock, ``Base[Arg]``, is a subclass of ``Base`` named after ``Arg``: return ``Base``.
+
+    A key that is not an identifier also shows a subscript the source doesn't, such as one behind an alias.
+    """
+    # Every mock class derives from _MockObject, whose MRO is (_MockObject, object).
+    while len(base.__bases__[0].__mro__) > 2 and (subscripts > 0 or not base.__name__.isidentifier()):
         base = base.__bases__[0]
+        subscripts -= 1
     return base
 
 
