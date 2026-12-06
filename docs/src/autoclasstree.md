@@ -23,6 +23,9 @@ Classes named directly, and every class of a `:strict:` module, appear even
 when they have no base classes. Other module members appear only when they
 inherit from something in the diagram.
 
+If you use `sphinx.ext.autodoc`, `autoclasstree` also mocks the dependencies
+listed in `autodoc_mock_imports` when it imports classes and modules.
+
 Options:
 
 - `:full:` shows each class's complete hierarchy.

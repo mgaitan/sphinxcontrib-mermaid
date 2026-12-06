@@ -1,6 +1,10 @@
-import pytest
+import sys
+import types
 
-from sphinxcontrib.mermaid import mermaid
+import pytest
+from sphinx.ext.autodoc.mock import mock
+
+from sphinxcontrib.mermaid import autoclassdiag, mermaid
 from sphinxcontrib.mermaid.autoclassdiag import class_diagram
 
 
@@ -50,3 +54,68 @@ def test_links_resolve_documented_classes(app):
 @pytest.mark.sphinx("html", testroot="autoclasstree", freshenv=True)
 def test_links_are_opt_in(app):
     assert "link " not in _codes(app)["unlinked"]
+
+
+@pytest.mark.sphinx(
+    "html",
+    testroot="autoclasstree",
+    srcdir="mocked-imports",
+    freshenv=True,
+    confoverrides={"autodoc_mock_imports": ["missing_shapes_dependency"]},
+)
+def test_autoclasstree_honors_autodoc_mock_imports(app):
+    (app.srcdir / "optional_shapes.py").write_text(
+        "from missing_shapes_dependency import Shape\n\nclass Polygon(Shape): pass\n\nclass Triangle(Polygon): pass\n"
+    )
+    (app.srcdir / "index.rst").write_text(
+        "Shapes\n======\n\n.. autoclasstree:: optional_shapes\n   :strict:\n   :name: mocked\n"
+        "\n.. autoclasstree:: optional_shapes.Triangle\n   :full:\n   :name: full\n"
+    )
+    codes = _codes(app)
+    expected = "classDiagram\n  Polygon <|-- Triangle\n  Shape <|-- Polygon"
+    assert codes["mocked"] == expected
+    assert codes["full"] == expected
+
+
+@pytest.mark.sphinx(
+    "html",
+    testroot="autoclasstree",
+    srcdir="mocked-generic-bases",
+    freshenv=True,
+    confoverrides={"autodoc_mock_imports": ["missing_tensor_dependency"]},
+)
+def test_autoclasstree_draws_subscripted_mocked_base_as_its_generic(app):
+    (app.srcdir / "optional_datasets.py").write_text(
+        "from missing_tensor_dependency import Dataset, Tensor, decorate, nn\n\n"
+        "class Images(Dataset[Tensor]): pass\n\nclass Labels(Dataset[Images]): pass\n\n"
+        'class Captions(Dataset["Images"]): pass\n\nclass Encoder(nn.Module): pass\n\n'
+        "TensorDataset = Dataset[Tensor]\n\nclass Frames(TensorDataset): pass\n\nclass Clips(TensorDataset[int]): pass\n\n"
+        "@decorate\nclass Audio(Dataset): pass\n"
+    )
+    (app.srcdir / "index.rst").write_text("Data\n====\n\n.. autoclasstree:: optional_datasets\n   :strict:\n   :full:\n   :name: datasets\n")
+    assert _codes(app)["datasets"] == (
+        "classDiagram\n  Dataset <|-- Audio\n  Dataset <|-- Captions\n  Dataset <|-- Clips\n  Dataset <|-- Frames\n"
+        "  Dataset <|-- Images\n  Dataset <|-- Labels\n  Module <|-- Encoder"
+    )
+
+
+def test_subscripted_mocked_base_without_source(monkeypatch):
+    module = types.ModuleType("generated_datasets")
+    with mock(["missing_generated_dependency"]):
+        from missing_generated_dependency import Dataset
+
+        module.Images = types.new_class("Images", (Dataset[int],), exec_body=lambda ns: ns.update(__module__=module.__name__))
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    assert class_diagram("generated_datasets.Images") == "classDiagram\n  Dataset <|-- Images"
+
+
+def test_subscript_count_from_other_source_stops_at_mock_root(monkeypatch):
+    # Before Python 3.13, getsource returns the first class with the same name.
+    module = types.ModuleType("redefined_datasets")
+    with mock(["missing_redefined_dependency"]):
+        from missing_redefined_dependency import Dataset
+
+        module.Images = types.new_class("Images", (Dataset,), exec_body=lambda ns: ns.update(__module__=module.__name__))
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setattr(autoclassdiag, "_subscript_counts", lambda cls: [3])
+    assert class_diagram("redefined_datasets.Images") == "classDiagram\n  Dataset <|-- Images"
