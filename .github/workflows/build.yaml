@@ -56,7 +56,9 @@ jobs:
         run: make build
 
       - name: Install Playwright browsers
-        run: pnpm --dir js exec playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          pnpm --dir js exec playwright install --with-deps chromium
 
       - name: Test
         run: make coverage
