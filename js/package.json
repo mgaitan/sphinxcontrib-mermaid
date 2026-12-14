@@ -1,6 +1,6 @@
 {
   "name": "sphinxcontrib-mermaid",
-  "version": "3.0.0a2",
+  "version": "3.0.0a3",
   "description": "Mermaid diagrams in your Sphinx-powered docs",
   "repository": "git@github.com:mgaitan/sphinxcontrib-mermaid.git",
   "author": "Martín Gaitán <gaitan@gmail.com>",

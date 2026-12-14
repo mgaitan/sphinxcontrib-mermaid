@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.0a3 (December 13, 2026)
 
 - Honor `autodoc_mock_imports` when `autoclasstree` imports classes for a diagram (#70)
 - Turn off Mermaid's own render on page load as soon as Mermaid is imported. Firefox could fire `load` while the plugins were still importing, so diagrams sometimes showed a `No diagram type detected` error and Mermaid's default theme (#282)
