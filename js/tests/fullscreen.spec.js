@@ -80,6 +80,33 @@ test("body scroll locked while open", async ({ page }) => {
     .toBe("");
 });
 
+test("controls and dialog are named after the diagram", async ({ page }) => {
+  await ready(page);
+  const label = (id) =>
+    page
+      .locator(`#${id} > .mermaid-toolbar button`)
+      .last()
+      .getAttribute("aria-label");
+  expect(await label("small")).toBe("View fullscreen: Client to API to DB");
+  expect(await label("titled")).toBe("View fullscreen: Release pipeline");
+  expect(await label("wide")).toBe("View fullscreen");
+  expect(
+    await page
+      .locator("#giant > .mermaid-toolbar button")
+      .first()
+      .getAttribute("aria-label"),
+  ).toBe("Zoom out");
+
+  await page.locator("#small > .mermaid-toolbar button").last().click();
+  await expect(
+    page.getByRole("dialog", { name: "Client to API to DB" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.locator("#small > .mermaid-toolbar button").last(),
+  ).toBeFocused();
+});
+
 test("fullscreen disabled per diagram", async ({ page }) => {
   await ready(page);
   await expect(

@@ -12,7 +12,7 @@ import { closeFullscreen, openFullscreen } from "./fullscreen";
 import { PanZoom } from "./panzoom";
 import { applySize, onResize, zoomActive, zoomLayout } from "./size";
 import { isDark, mapThemeColors, watchTheme } from "./theme";
-import { createToolbar } from "./toolbar";
+import { createToolbar, diagramName } from "./toolbar";
 import type { Diagram, Mermaid, SiteConfig } from "./types";
 
 const decorations = new WeakMap<
@@ -52,12 +52,15 @@ function decorate(d: Diagram, site: SiteConfig): void {
               }
             : null,
           mode: site.toolbar,
+          name: diagramName(d),
         })
       : null;
   if (toolbar) d.el.append(toolbar);
   decorations.set(d.el, { zoom, toolbar });
   if (focused)
-    toolbar?.querySelector<HTMLElement>(`[aria-label="${focused}"]`)?.focus();
+    toolbar
+      ?.querySelector<HTMLElement>(`[aria-label="${CSS.escape(focused)}"]`)
+      ?.focus();
 }
 
 async function load<T>(url: string): Promise<T> {
