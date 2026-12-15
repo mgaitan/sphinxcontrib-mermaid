@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/sizing.html");
   await expect(
     page.locator(".mermaid-diagram[data-mermaid-state=rendered]"),
-  ).toHaveCount(9);
+  ).toHaveCount(10);
 });
 
 test("small diagram renders at natural size and hugs content", async ({

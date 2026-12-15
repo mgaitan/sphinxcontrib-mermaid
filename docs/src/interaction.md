@@ -3,6 +3,10 @@
 Every diagram has a small toolbar in its top-right corner. It is shown at
 reduced opacity and becomes fully visible on hover or keyboard focus.
 
+Screen readers name the toolbar buttons and the fullscreen viewer after the
+diagram's `:alt:` text, or its Mermaid `accTitle` if it has no `:alt:`, so the
+buttons of each diagram on a page can be told apart.
+
 ## Fullscreen
 
 The fullscreen button opens the diagram over the whole window, fitted to the

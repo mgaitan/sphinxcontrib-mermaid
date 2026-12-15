@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Name each diagram's toolbar buttons and fullscreen viewer after its `:alt:` text or Mermaid `accTitle`, so screen readers can tell the buttons of several diagrams apart (#290)
+
 ## 3.0.0a3 (December 13, 2026)
 
 - Honor `autodoc_mock_imports` when `autoclasstree` imports classes for a diagram (#70)

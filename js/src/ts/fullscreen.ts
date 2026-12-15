@@ -1,5 +1,5 @@
 import { PanZoom } from "./panzoom";
-import { createToolbar } from "./toolbar";
+import { createToolbar, diagramName } from "./toolbar";
 import type { Diagram } from "./types";
 
 let dialog: HTMLDialogElement | null = null;
@@ -19,7 +19,6 @@ function getDialog(): HTMLDialogElement {
   if (dialog) return dialog;
   const created = document.createElement("dialog");
   created.className = "mermaid-fullscreen";
-  created.setAttribute("aria-label", "Diagram");
   // The dialog's own padding is the backdrop: a click there closes it.
   created.addEventListener("click", (e) => {
     if (e.target === created) closeFullscreen();
@@ -53,6 +52,7 @@ export function openFullscreen(
   const bodyOverflow = document.body.style.overflow;
 
   const overlay = getDialog();
+  overlay.setAttribute("aria-label", diagramName(d) ?? "Diagram");
   const viewport = document.createElement("div");
   viewport.className = "mermaid-viewport";
   overlay.replaceChildren(viewport);

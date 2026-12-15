@@ -49,3 +49,10 @@ Sizing
 
 .. mermaid:: bigfont.mmd
    :name: bigfont
+
+.. mermaid::
+   :name: titled
+
+   flowchart LR
+     accTitle: Release pipeline
+     Tag --> Publish
