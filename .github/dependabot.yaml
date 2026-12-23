@@ -13,6 +13,7 @@ updates:
 
   - package-ecosystem: "pip"
     directory: "/"
+    versioning-strategy: "increase-if-necessary"
     schedule:
       interval: "monthly"
     cooldown:

@@ -1,6 +1,7 @@
 # Changes here will be overwritten by Copier
-_commit: 2d2a72d
+_commit: 8e42d61
 _src_path: https://github.com/python-project-templates/base.git
+add_benchmarks: false
 add_docs: true
 add_extension: js
 add_wiki: false
@@ -8,5 +9,5 @@ email: gaitan@gmail.com
 github: mgaitan
 project_description: Mermaid diagrams in your Sphinx-powered docs
 project_name: sphinxcontrib-mermaid
-python_version_primary: '3.10'
+python_version_primary: '3.11'
 team: Martín Gaitán

@@ -88,6 +88,9 @@ celerybeat.pid
 # Airspeed Velocity
 .asv
 
+# Benchmarks
+.benched/
+
 # Environments
 .env
 .venv
@@ -156,6 +159,7 @@ emsdk
 # AI
 ROADMAP.md
 AGENTS.md
+HUMANS.md
 .github/hooks/sdlc.json
 .superpowers
 
