@@ -32,6 +32,23 @@ def test_mmdc_without_config_has_no_config_file(app):
     assert "--configFile" not in _record(app)["args"]
 
 
+@pytest.mark.sphinx(
+    "html", testroot="render", srcdir="render-params", freshenv=True, confoverrides={"mermaid_cmd": RECORD, "mermaid_output_format": "png"}
+)
+def test_mmdc_cache_tracks_params(app):
+    app.build(force_all=True)
+    first = _record(app)["args"]
+
+    app.config.mermaid_params = ["--theme", "forest"]
+    app.build(force_all=True)
+    second = _record(app)["args"]
+    assert second[:2] == ["--theme", "forest"]
+    assert second[second.index("-o") + 1] != first[first.index("-o") + 1]
+
+    app.build(force_all=True)
+    assert _record(app)["args"] == second
+
+
 @pytest.mark.sphinx("html", testroot="render", freshenv=True, confoverrides={"mermaid_cmd": RECORD, "mermaid_output_format": "png"})
 def test_static_img_gets_size(app):
     app.build(force_all=True)
