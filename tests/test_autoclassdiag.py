@@ -119,3 +119,12 @@ def test_subscript_count_from_other_source_stops_at_mock_root(monkeypatch):
     monkeypatch.setitem(sys.modules, module.__name__, module)
     monkeypatch.setattr(autoclassdiag, "_subscript_counts", lambda cls: [3])
     assert class_diagram("redefined_datasets.Images") == "classDiagram\n  Dataset <|-- Images"
+
+
+def test_strict_skips_classes_from_a_module_with_the_same_prefix(monkeypatch):
+    module = types.ModuleType("strict_prefix")
+    for attr, module_name in (("Own", "strict_prefix"), ("Child", "strict_prefix.sub"), ("Foreign", "strict_prefix_utils")):
+        setattr(module, attr, type(attr, (), {"__module__": module_name}))
+    monkeypatch.setitem(sys.modules, "strict_prefix", module)
+
+    assert class_diagram("strict_prefix", strict=True) == "classDiagram\n  class Child\n  class Own"
