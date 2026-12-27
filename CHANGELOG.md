@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix `autoclasstree :strict:` drawing classes from another module whose name starts with the same text, such as `pkg_utils` for `pkg`
+
 ## 3.0.0a4 (December 14, 2026)
 
 - Name each diagram's toolbar buttons and fullscreen viewer after its `:alt:` text or Mermaid `accTitle`, so screen readers can tell the buttons of several diagrams apart

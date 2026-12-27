@@ -32,7 +32,7 @@ def get_classes(*cls_or_modules: str, strict: bool = False) -> Iterator[type[Any
 
         elif inspect.ismodule(obj):
             for obj_ in map(undecorate, obj.__dict__.values()):
-                if inspect.isclass(obj_) and (not strict or obj_.__module__.startswith(obj.__name__)):
+                if inspect.isclass(obj_) and (not strict or obj_.__module__ == obj.__name__ or obj_.__module__.startswith(f"{obj.__name__}.")):
                     yield obj_
         else:
             raise MermaidError(f"{cls_or_module} is not a class nor a module")
