@@ -63,8 +63,11 @@ def render_mm(
 
     mermaid_cmd = self.builder.config.mermaid_cmd
     mermaid_cmd_shell = self.builder.config.mermaid_cmd_shell in {True, "True", "true"}
+    mermaid_params = self.builder.config.mermaid_params
     mm_config = _mmdc_config(self.builder.config)
     hashkey = (code + str(options) + str(self.builder.config.mermaid_sequence_config) + json.dumps(mm_config, sort_keys=True)).encode("utf-8")
+    if mermaid_params:
+        hashkey += json.dumps(mermaid_params, default=os.fsdecode).encode("utf-8")
 
     basename = f"{prefix}-{sha1(hashkey).hexdigest()}"
     fname = f"{basename}.{_fmt}"
@@ -87,7 +90,7 @@ def render_mm(
         else:
             mm_args = list(mermaid_cmd)
 
-        mm_args.extend(self.builder.config.mermaid_params)
+        mm_args.extend(mermaid_params)
         mm_args += ["-i", tmpfn, "-o", outfn]
         if self.builder.config.mermaid_config:
             config_file = os.path.join(tempDir, "mermaid-config.json")
